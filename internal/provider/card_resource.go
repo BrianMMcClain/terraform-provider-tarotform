@@ -32,6 +32,7 @@ type CardResource struct {
 type CardResourceModel struct {
 	Id     types.String `tfsdk:"id"`
 	DeckID types.String `tfsdk:"deck_id"`
+	Index  types.Int64  `tfsdk:"index"`
 	Name   types.String `tfsdk:"name"`
 }
 
@@ -57,6 +58,10 @@ func (r *CardResource) Schema(ctx context.Context, req resource.SchemaRequest, r
 				Optional:            false,
 				Default:             stringdefault.StaticString("example value when not configured"),
 			},
+			"index": schema.Int64Attribute{
+				MarkdownDescription: "Index of which card in the deck to draw",
+				Optional:            false,
+			},
 			"name": schema.StringAttribute{
 				MarkdownDescription: "Example configurable attribute with default value",
 				Optional:            true,
@@ -80,10 +85,6 @@ func (r *CardResource) Create(ctx context.Context, req resource.CreateRequest, r
 
 	// Read Terraform plan data into the model
 	resp.Diagnostics.Append(req.Plan.Get(ctx, &data)...)
-
-	if resp.Diagnostics.HasError() {
-		return
-	}
 
 	if resp.Diagnostics.HasError() {
 		return
