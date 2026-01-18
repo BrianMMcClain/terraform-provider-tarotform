@@ -12,10 +12,6 @@ resource "tarotform_deck" "example" {
 
 }
 
-resource "tarotform_card" "example" {
-  deckId := tarotform_deck.example.id
-}
-
 output "deck" {
   value = tarotform_deck.example.cards
 }
