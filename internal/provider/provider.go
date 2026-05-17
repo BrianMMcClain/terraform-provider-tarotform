@@ -47,8 +47,7 @@ func (p *TarotformProvider) Configure(ctx context.Context, req provider.Configur
 
 func (p *TarotformProvider) Resources(ctx context.Context) []func() resource.Resource {
 	return []func() resource.Resource{
-		NewDeckResource,
-		NewCardResource,
+		NewReadingResource,
 	}
 }
 

@@ -6,10 +6,8 @@ package provider
 import (
 	"context"
 	"fmt"
-	"terraform-provider-tarotform/internal/tarot"
-	"time"
+	"net/http"
 
-	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
@@ -20,59 +18,76 @@ import (
 )
 
 // Ensure provider defined types fully satisfy framework interfaces.
-var _ resource.Resource = &DeckResource{}
-var _ resource.ResourceWithImportState = &DeckResource{}
+var _ resource.Resource = &ReadingResource{}
+var _ resource.ResourceWithImportState = &ReadingResource{}
 
-func NewDeckResource() resource.Resource {
-	return &DeckResource{}
+func NewReadingResource() resource.Resource {
+	return &ReadingResource{}
 }
 
-// DeckResource defines the resource implementation.
-type DeckResource struct {
-	deck tarot.TarotDeck
+// ReadingResource defines the resource implementation.
+type ReadingResource struct {
+	client *http.Client
 }
 
-// DeckResourceModel describes the resource data model.
-type DeckResourceModel struct {
-	Id types.String `tfsdk:"id"`
-	// Seed  types.String `tfsdk:"seed"`
-	Cards types.List `tfsdk:"cards"`
+// ReadingResourceModel describes the resource data model.
+type ReadingResourceModel struct {
+	Id    types.String `tfsdk:"id"`
+	Cards types.Int64  `tfsdk:"cards"`
+	Seed  types.String `tfsdk:"seed"`
 }
 
-func (r *DeckResource) Metadata(ctx context.Context, req resource.MetadataRequest, resp *resource.MetadataResponse) {
-	resp.TypeName = req.ProviderTypeName + "_deck"
+func (r *ReadingResource) Metadata(ctx context.Context, req resource.MetadataRequest, resp *resource.MetadataResponse) {
+	resp.TypeName = req.ProviderTypeName + "_reading"
 }
 
-func (r *DeckResource) Schema(ctx context.Context, req resource.SchemaRequest, resp *resource.SchemaResponse) {
+func (r *ReadingResource) Schema(ctx context.Context, req resource.SchemaRequest, resp *resource.SchemaResponse) {
 	resp.Schema = schema.Schema{
 		// This description is used by the documentation generator and the language server.
-		MarkdownDescription: "Deck resource",
+		MarkdownDescription: "Reading resource",
 
 		Attributes: map[string]schema.Attribute{
 			"id": schema.StringAttribute{
 				Computed:            true,
-				MarkdownDescription: "Example identifier",
+				MarkdownDescription: "Reading identifier",
 				PlanModifiers: []planmodifier.String{
 					stringplanmodifier.UseStateForUnknown(),
 				},
 			},
-			"cards": schema.ListAttribute{
-				Computed:    true,
-				ElementType: types.StringType,
+			"cards": schema.Int64Attribute{
+				MarkdownDescription: "Number of cards to draw",
+				Required:            true,
+			},
+			"seed": schema.StringAttribute{
+				MarkdownDescription: "RNG seed",
+				Optional:            true,
 			},
 		},
 	}
 }
 
-func (r *DeckResource) Configure(ctx context.Context, req resource.ConfigureRequest, resp *resource.ConfigureResponse) {
+func (r *ReadingResource) Configure(ctx context.Context, req resource.ConfigureRequest, resp *resource.ConfigureResponse) {
 	// Prevent panic if the provider has not been configured.
 	if req.ProviderData == nil {
 		return
 	}
+
+	client, ok := req.ProviderData.(*http.Client)
+
+	if !ok {
+		resp.Diagnostics.AddError(
+			"Unexpected Resource Configure Type",
+			fmt.Sprintf("Expected *http.Client, got: %T. Please report this issue to the provider developers.", req.ProviderData),
+		)
+
+		return
+	}
+
+	r.client = client
 }
 
-func (r *DeckResource) Create(ctx context.Context, req resource.CreateRequest, resp *resource.CreateResponse) {
-	var data DeckResourceModel
+func (r *ReadingResource) Create(ctx context.Context, req resource.CreateRequest, resp *resource.CreateResponse) {
+	var data ReadingResourceModel
 
 	// Read Terraform plan data into the model
 	resp.Diagnostics.Append(req.Plan.Get(ctx, &data)...)
@@ -81,29 +96,36 @@ func (r *DeckResource) Create(ctx context.Context, req resource.CreateRequest, r
 		return
 	}
 
-	deck := tarot.NewTarotDeck()
-	// TODO: Handle rng seeding
-	deck.Shuffle()
-	r.deck = deck
+	// If applicable, this is a great opportunity to initialize any necessary
+	// provider client data and make a call using it.
+	// httpResp, err := r.client.Do(httpReq)
+	// if err != nil {
+	//     resp.Diagnostics.AddError("Client Error", fmt.Sprintf("Unable to create example, got error: %s", err))
+	//     return
+	// }
 
-	var cards []attr.Value
-	for _, c := range r.deck.Cards {
-		cards = append(cards, types.StringValue(c.ToString()))
+	// For the purposes of this example code, hardcoding a response value to
+	// save into the Terraform state.
+	data.Id = types.StringValue("example-id")
+
+	// Generate the reading
+	//deck := tarot.NewTarotDeck()
+	if !data.Seed.IsNull() {
+		tflog.Info(ctx, "Seed: "+data.Seed.String())
+	} else {
+		tflog.Info(ctx, "Seed: NO SEED")
 	}
-
-	data.Id = types.StringValue(fmt.Sprintf("%d", time.Now().UnixNano()))
-	data.Cards = types.ListValueMust(types.StringType, cards)
 
 	// Write logs using the tflog package
 	// Documentation: https://terraform.io/plugin/log
-	tflog.Trace(ctx, "Created new deck: "+data.Id.String())
+	tflog.Trace(ctx, "created a resource")
 
 	// Save data into Terraform state
 	resp.Diagnostics.Append(resp.State.Set(ctx, &data)...)
 }
 
-func (r *DeckResource) Read(ctx context.Context, req resource.ReadRequest, resp *resource.ReadResponse) {
-	var data DeckResourceModel
+func (r *ReadingResource) Read(ctx context.Context, req resource.ReadRequest, resp *resource.ReadResponse) {
+	var data ReadingResourceModel
 
 	// Read Terraform prior state data into the model
 	resp.Diagnostics.Append(req.State.Get(ctx, &data)...)
@@ -124,8 +146,8 @@ func (r *DeckResource) Read(ctx context.Context, req resource.ReadRequest, resp 
 	resp.Diagnostics.Append(resp.State.Set(ctx, &data)...)
 }
 
-func (r *DeckResource) Update(ctx context.Context, req resource.UpdateRequest, resp *resource.UpdateResponse) {
-	var data DeckResourceModel
+func (r *ReadingResource) Update(ctx context.Context, req resource.UpdateRequest, resp *resource.UpdateResponse) {
+	var data ReadingResourceModel
 
 	// Read Terraform plan data into the model
 	resp.Diagnostics.Append(req.Plan.Get(ctx, &data)...)
@@ -146,8 +168,8 @@ func (r *DeckResource) Update(ctx context.Context, req resource.UpdateRequest, r
 	resp.Diagnostics.Append(resp.State.Set(ctx, &data)...)
 }
 
-func (r *DeckResource) Delete(ctx context.Context, req resource.DeleteRequest, resp *resource.DeleteResponse) {
-	var data DeckResourceModel
+func (r *ReadingResource) Delete(ctx context.Context, req resource.DeleteRequest, resp *resource.DeleteResponse) {
+	var data ReadingResourceModel
 
 	// Read Terraform prior state data into the model
 	resp.Diagnostics.Append(req.State.Get(ctx, &data)...)
@@ -165,6 +187,6 @@ func (r *DeckResource) Delete(ctx context.Context, req resource.DeleteRequest, r
 	// }
 }
 
-func (r *DeckResource) ImportState(ctx context.Context, req resource.ImportStateRequest, resp *resource.ImportStateResponse) {
+func (r *ReadingResource) ImportState(ctx context.Context, req resource.ImportStateRequest, resp *resource.ImportStateResponse) {
 	resource.ImportStatePassthroughID(ctx, path.Root("id"), req, resp)
 }

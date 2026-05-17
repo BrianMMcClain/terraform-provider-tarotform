@@ -8,10 +8,8 @@ terraform {
 
 provider "tarotform" {}
 
-resource "tarotform_deck" "example" {
-
+resource "tarotform_reading" "example" {
+  cards = 3
+  seed = "findme"
 }
 
-output "deck" {
-  value = tarotform_deck.example.cards
-}
