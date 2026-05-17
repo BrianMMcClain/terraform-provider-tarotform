@@ -10,6 +10,17 @@ provider "tarotform" {}
 
 resource "tarotform_reading" "example" {
   cards = 3
-  seed = "findme"
+}
+
+output "past" {
+  value = tarotform_reading.example.result[0]
+}
+
+output "present" {
+  value = tarotform_reading.example.result[1]
+}
+
+output "future" {
+  value = tarotform_reading.example.result[2]
 }
 

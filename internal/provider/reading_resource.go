@@ -7,7 +7,9 @@ import (
 	"context"
 	"fmt"
 	"net/http"
+	"terraform-provider-tarotform/internal/tarot"
 
+	"github.com/hashicorp/go-uuid"
 	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
@@ -32,9 +34,10 @@ type ReadingResource struct {
 
 // ReadingResourceModel describes the resource data model.
 type ReadingResourceModel struct {
-	Id    types.String `tfsdk:"id"`
-	Cards types.Int64  `tfsdk:"cards"`
-	Seed  types.String `tfsdk:"seed"`
+	Id     types.String `tfsdk:"id"`
+	Cards  types.Int64  `tfsdk:"cards"`
+	Seed   types.String `tfsdk:"seed"`
+	Result types.List   `tfsdk:"result"`
 }
 
 func (r *ReadingResource) Metadata(ctx context.Context, req resource.MetadataRequest, resp *resource.MetadataResponse) {
@@ -42,6 +45,7 @@ func (r *ReadingResource) Metadata(ctx context.Context, req resource.MetadataReq
 }
 
 func (r *ReadingResource) Schema(ctx context.Context, req resource.SchemaRequest, resp *resource.SchemaResponse) {
+
 	resp.Schema = schema.Schema{
 		// This description is used by the documentation generator and the language server.
 		MarkdownDescription: "Reading resource",
@@ -61,6 +65,12 @@ func (r *ReadingResource) Schema(ctx context.Context, req resource.SchemaRequest
 			"seed": schema.StringAttribute{
 				MarkdownDescription: "RNG seed",
 				Optional:            true,
+				Computed:            true,
+			},
+			"result": schema.ListAttribute{
+				MarkdownDescription: "Result of the reading",
+				ElementType:         types.StringType,
+				Computed:            true,
 			},
 		},
 	}
@@ -109,16 +119,30 @@ func (r *ReadingResource) Create(ctx context.Context, req resource.CreateRequest
 	data.Id = types.StringValue("example-id")
 
 	// Generate the reading
-	//deck := tarot.NewTarotDeck()
-	if !data.Seed.IsNull() {
-		tflog.Info(ctx, "Seed: "+data.Seed.String())
-	} else {
-		tflog.Info(ctx, "Seed: NO SEED")
+	deck := tarot.NewTarotDeck()
+	if data.Seed.IsUnknown() || data.Seed.IsNull() {
+		// No seed provided, generate one
+		id, err := uuid.GenerateUUID()
+		if err != nil {
+			tflog.Error(ctx, "Error generating seed: "+err.Error())
+		}
+		data.Seed = types.StringValue(id)
+		tflog.Debug(ctx, "Generated seed: "+data.Seed.ValueString())
 	}
+	deck.Shuffle(data.Seed.ValueString())
 
 	// Write logs using the tflog package
 	// Documentation: https://terraform.io/plugin/log
-	tflog.Trace(ctx, "created a resource")
+	tflog.Debug(ctx, "Generated deck: "+deck.ToString())
+
+	// Draw cards
+	var draws []string
+	for i := 0; i < int(data.Cards.ValueInt64()); i++ {
+		draws = append(draws, deck.Cards[i].ToString())
+	}
+
+	// Convert card drawings to Terraform list of strings
+	data.Result, _ = types.ListValueFrom(ctx, types.StringType, draws)
 
 	// Save data into Terraform state
 	resp.Diagnostics.Append(resp.State.Set(ctx, &data)...)
