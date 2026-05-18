@@ -10,6 +10,7 @@ provider "tarotform" {}
 
 resource "tarotform_reading" "example" {
   cards = 3
+  #seed = "optional seed"
 }
 
 output "past" {
