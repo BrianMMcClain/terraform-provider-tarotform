@@ -21,6 +21,7 @@ Reading resource
 
 ### Optional
 
+- `reverse_probability` (Number) Probability that a card is reversed
 - `seed` (String) RNG seed
 
 ### Read-Only
