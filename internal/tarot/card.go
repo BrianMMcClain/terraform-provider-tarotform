@@ -8,11 +8,6 @@ type TarotCard struct {
 	Rank   string
 }
 
-var arcanaTypes = []string{
-	"Major",
-	"Minor",
-}
-
 var majorArcanaRanks = []string{
 	"The Fool",
 	"The Magician",
