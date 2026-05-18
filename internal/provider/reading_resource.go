@@ -13,6 +13,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/float64default"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/types"
@@ -34,10 +35,11 @@ type ReadingResource struct {
 
 // ReadingResourceModel describes the resource data model.
 type ReadingResourceModel struct {
-	Id     types.String `tfsdk:"id"`
-	Cards  types.Int64  `tfsdk:"cards"`
-	Seed   types.String `tfsdk:"seed"`
-	Result types.List   `tfsdk:"result"`
+	Id                 types.String  `tfsdk:"id"`
+	Cards              types.Int64   `tfsdk:"cards"`
+	Seed               types.String  `tfsdk:"seed"`
+	ReverseProbability types.Float64 `tfsdk:"reverse_probability"`
+	Result             types.List    `tfsdk:"result"`
 }
 
 func (r *ReadingResource) Metadata(ctx context.Context, req resource.MetadataRequest, resp *resource.MetadataResponse) {
@@ -61,6 +63,12 @@ func (r *ReadingResource) Schema(ctx context.Context, req resource.SchemaRequest
 			"cards": schema.Int64Attribute{
 				MarkdownDescription: "Number of cards to draw",
 				Required:            true,
+			},
+			"reverse_probability": schema.Float64Attribute{
+				MarkdownDescription: "Probability that a card is reversed",
+				Optional:            true,
+				Computed:            true,
+				Default:             float64default.StaticFloat64(0.1),
 			},
 			"seed": schema.StringAttribute{
 				MarkdownDescription: "RNG seed",
@@ -129,7 +137,7 @@ func (r *ReadingResource) Create(ctx context.Context, req resource.CreateRequest
 		data.Seed = types.StringValue(id)
 		tflog.Debug(ctx, "Generated seed: "+data.Seed.ValueString())
 	}
-	deck.Shuffle(data.Seed.ValueString())
+	deck.Shuffle(data.Seed.ValueString(), data.ReverseProbability.ValueFloat64())
 
 	// Write logs using the tflog package
 	// Documentation: https://terraform.io/plugin/log

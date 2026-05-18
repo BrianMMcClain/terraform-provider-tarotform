@@ -10,7 +10,8 @@ provider "tarotform" {}
 
 resource "tarotform_reading" "example" {
   cards = 3
-  #seed = "optional seed"
+  # seed = "optional seed"
+  # reverse_probability = 0.1
 }
 
 output "past" {

@@ -6,9 +6,10 @@ package tarot
 import "fmt"
 
 type TarotCard struct {
-	Arcana string
-	Suit   string
-	Rank   string
+	Arcana   string
+	Suit     string
+	Rank     string
+	Reversed bool
 }
 
 var majorArcanaRanks = []string{
@@ -61,11 +62,19 @@ var minorArcanaRanks = []string{
 }
 
 func (c *TarotCard) ToString() string {
+	ret := ""
+
 	if c.Arcana == "Major" {
 		// Major arcana
-		return c.Rank
+		ret = c.Rank
 	} else {
 		// Minor arcana
-		return fmt.Sprintf("%s of %s", c.Rank, c.Suit)
+		ret = fmt.Sprintf("%s of %s", c.Rank, c.Suit)
 	}
+
+	if c.Reversed {
+		ret += " (reversed)"
+	}
+
+	return ret
 }
